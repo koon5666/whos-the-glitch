@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Who's the Glitch?</title>
+<meta name="description" content="Who's the Glitch? A kid-friendly 3D robot party game in the browser. Fix the spaceship, find the sneaky Glitch before it turns everyone to stone, and vote it out. Play against bots with roles like Detective, Guardian, Mechanic and Prankster.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tasks.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='10' y='14' width='44' height='36' rx='12' fill='%233b82f6'/%3E%3Crect x='16' y='22' width='32' height='18' rx='7' fill='%231d2333'/%3E%3Ccircle cx='26' cy='31' r='4' fill='%237ff3ff'/%3E%3Ccircle cx='38' cy='31' r='4' fill='%237ff3ff'/%3E%3Crect x='30' y='4' width='4' height='10' fill='%231d2333'/%3E%3Ccircle cx='32' cy='5' r='4' fill='%23ffcc33'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app">
+  <canvas id="view" aria-label="Game view"></canvas>
+  <div id="labels"></div>
+  <div id="vignette"></div>
+
+  <!-- ===== start menu ===== -->
+  <section id="menu" class="screen">
+    <div class="menu-card">
+      <h1 class="logo">Who's the <span>Glitch?</span></h1>
+      <p class="tag-line">Fix the spaceship with your robot friends. But watch out: one of them is a sneaky Glitch!</p>
+
+      <label class="field"><span>Your name</span><input id="opt-name" maxlength="12" autocomplete="off" spellcheck="false"></label>
+      <div class="field"><span>Colour</span><div id="opt-colors" class="swatches"></div></div>
+      <div class="field"><span>Hat</span><div id="opt-hats" class="chips"></div></div>
+
+      <details id="more" class="more">
+        <summary>Game settings</summary>
+        <div class="field"><span>Robots in the game</span><div class="stepper"><button id="bots-minus" aria-label="Fewer robots">-</button><b id="opt-bots">8</b><button id="bots-plus" aria-label="More robots">+</button></div></div>
+        <div class="field"><span>Glitches</span><div id="opt-glitches" class="seg"></div></div>
+        <div class="field"><span>Bots are</span><div id="opt-diff" class="seg"></div></div>
+        <div class="field"><span>Your role</span><select id="opt-role"></select></div>
+        <div class="field"><span>Special roles</span><div id="opt-roles" class="chips"></div></div>
+        <div class="field"><span>Tasks each</span><div id="opt-tasks" class="seg"></div></div>
+        <div class="field"><span>Meeting time</span><div id="opt-meet" class="seg"></div></div>
+        <label class="field check"><input type="checkbox" id="opt-confirm"><span>Show who they were when voted out</span></label>
+      </details>
+
+      <div class="menu-buttons">
+        <button id="play" class="big-btn">Play with bots</button>
+        <button id="how-btn" class="ghost-btn">How to play</button>
+      </div>
+      <p class="soon">Play with friends online: coming soon!</p>
+    </div>
+  </section>
+
+  <!-- ===== how to play ===== -->
+  <section id="how" class="screen modal" hidden>
+    <div class="sheet">
+      <h2>How to play</h2>
+      <div class="how-grid">
+        <div><h3>Helpers</h3><p>Walk to the glowing <b>!</b> machines and finish your tasks. When the team task bar is full, Helpers win!</p></div>
+        <div><h3>The Glitch</h3><p>One robot is secretly the Glitch. It zaps robots with a Petrify Ray and turns them to stone when nobody is looking. Catch it and vote it out!</p></div>
+        <div><h3>Meetings</h3><p>Found a stone robot? Press <b>Report</b>. Or ring the bell on the big table. Then talk and vote for who you think is the Glitch.</p></div>
+        <div><h3>Special roles</h3><p><b>Detective</b> scans robots. <b>Guardian</b> gives shields. <b>Mechanic</b> uses secret teleporters. <b>Prankster</b> wins if you vote them out!</p></div>
+      </div>
+      <h3>Controls</h3>
+      <ul class="keys">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: walk</li>
+        <li>Drag the mouse: turn the camera. Wheel: zoom</li>
+        <li><kbd>E</kbd> or <kbd>Space</kbd>: use / do task</li>
+        <li><kbd>R</kbd>: report a stone robot</li>
+        <li><kbd>Q</kbd>: your power (Petrify, Scan, Shield)</li>
+        <li><kbd>G</kbd>: sabotage (Glitch) &nbsp; <kbd>M</kbd>: map &nbsp; <kbd>Esc</kbd>: pause</li>
+        <li>On a tablet: drag on the left to walk, on the right to turn</li>
+      </ul>
+      <button class="big-btn" data-close>Got it!</button>
+    </div>
+  </section>
+
+  <!-- ===== role reveal ===== -->
+  <section id="intro" class="screen" hidden>
+    <p class="intro-small" id="intro-small">Shhh... your secret role is</p>
+    <h1 id="intro-role"></h1>
+    <div id="intro-bot"></div>
+    <p id="intro-desc"></p>
+    <p id="intro-extra"></p>
+  </section>
+
+  <!-- ===== in-game HUD ===== -->
+  <div id="hud" hidden>
+    <div class="hud-left">
+      <div class="taskbar"><span>Team tasks</span><div class="bar"><i id="taskbar-fill"></i></div><small id="taskbar-text"></small></div>
+      <div id="role-chip" class="role-chip"></div>
+      <ul id="tasklist"></ul>
+    </div>
+    <div class="hud-right">
+      <canvas id="minimap" width="224" height="180" title="Map (M)"></canvas>
+      <div class="mini-buttons">
+        <button id="btn-sound" class="small-btn" aria-label="Sound on or off">Sound</button>
+        <button id="btn-pause" class="small-btn" aria-label="Pause">Pause</button>
+      </div>
+    </div>
+    <div id="room-name"></div>
+    <div id="alert" hidden></div>
+    <div id="ghost-note" hidden></div>
+    <div id="toast"></div>
+    <div id="actions">
+      <button id="act-sabotage" class="act sab"><b>Sabotage</b><span class="cd"></span><kbd>G</kbd></button>
+      <button id="act-power" class="act power"><b>Power</b><span class="cd"></span><kbd>Q</kbd></button>
+      <button id="act-report" class="act report"><b>Report</b><span class="cd"></span><kbd>R</kbd></button>
+      <button id="act-use" class="act use"><b>Use</b><span class="cd"></span><kbd>E</kbd></button>
+    </div>
+  </div>
+  <div id="joystick" hidden><div class="knob"></div></div>
+
+  <!-- task mini-game window -->
+  <div id="task-window" hidden>
+    <div class="tw-head"><span id="tw-title"></span><button id="tw-close" aria-label="Close task">Close</button></div>
+    <div id="tw-host"></div>
+  </div>
+  <!-- secret teleporters -->
+  <div id="tube-window" hidden>
+    <p>You are inside the teleporter in <b id="tube-here"></b>. Beam to another one?</p>
+    <div id="tube-list"></div>
+    <button id="tube-out" class="big-btn small">Step out here (E)</button>
+  </div>
+  <!-- sabotage -->
+  <div id="sabotage-menu" hidden>
+    <p>Pick a sneaky trick:</p>
+    <button data-sab="lights" class="pill">Turn off the lights</button>
+    <button data-sab="overheat" class="pill hot">Overheat the Star Core</button>
+    <button id="sab-cancel" class="pill quiet">Never mind</button>
+  </div>
+  <!-- big map -->
+  <div id="bigmap" hidden><canvas id="bigmap-canvas" width="896" height="720"></canvas><p>Yellow dots: your tasks. Red: fix it fast! Tap to close.</p></div>
+
+  <!-- ===== meeting ===== -->
+  <div id="splash" hidden></div>
+  <section id="meeting" hidden>
+    <div class="m-panel">
+      <header class="m-head">
+        <div><h2 id="m-title"></h2><p id="m-sub"></p></div>
+        <div class="m-clock"><span id="m-stage"></span><b id="m-timer"></b></div>
+      </header>
+      <div class="m-body">
+        <div id="m-grid"></div>
+        <div class="m-chat"><ul id="m-log"></ul></div>
+      </div>
+      <footer class="m-foot">
+        <p id="m-ghost" hidden>Ghosts can watch, but they can't talk or vote.</p>
+        <div id="m-quick" class="quick"></div>
+        <div id="m-pick" class="quick pick" hidden>
+          <span class="pick-label">About <b id="m-pick-name"></b>:</span>
+          <button class="pill" data-say="accuse">Sneaky!</button>
+          <button class="pill" data-say="vouch">Safe</button>
+          <button class="pill" data-say="saw">I saw them do it!</button>
+        </div>
+        <div class="vote-row">
+          <div class="skip-box">Skipped: <span id="m-skip-votes" class="dots"></span></div>
+          <button id="m-skip" class="pill quiet">Skip vote</button>
+          <button id="m-vote" class="big-btn small">Vote</button>
+        </div>
+      </footer>
+    </div>
+  </section>
+  <section id="eject" hidden>
+    <div class="space-stars"></div>
+    <div class="space-planet"></div>
+    <div id="eject-bot"></div>
+    <h2 id="eject-text"></h2>
+    <p id="eject-sub"></p>
+  </section>
+
+  <!-- ===== end ===== -->
+  <section id="end" class="screen" hidden>
+    <div class="end-card">
+      <p id="end-you"></p>
+      <h1 id="end-title"></h1>
+      <p id="end-reason"></p>
+      <div id="end-list"></div>
+      <div class="menu-buttons">
+        <button id="again" class="big-btn">Play again</button>
+        <button id="to-menu" class="ghost-btn">Change settings</button>
+      </div>
+    </div>
+    <div id="confetti"></div>
+  </section>
+
+  <!-- ===== pause ===== -->
+  <section id="pause" class="screen modal" hidden>
+    <div class="sheet small">
+      <h2>Paused</h2>
+      <button id="resume" class="big-btn">Keep playing</button>
+      <button id="pause-how" class="ghost-btn">How to play</button>
+      <button id="fullscreen" class="ghost-btn">Full screen</button>
+      <button id="quit" class="ghost-btn">Quit to menu</button>
+    </div>
+  </section>
+
+  <noscript><p class="nojs">This game needs JavaScript.</p></noscript>
+  <div id="boot">Starting the spaceship...</div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

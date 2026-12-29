@@ -1,0 +1,21 @@
+{
+  "name": "whos-the-glitch",
+  "version": "1.0.0",
+  "description": "Who's the Glitch? A kid-friendly 3D social deduction game (web)",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "serve": "python3 -m http.server 8981 --bind 127.0.0.1",
+    "test": "node test/sim.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  }
+}

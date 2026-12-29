@@ -1,0 +1,1572 @@
+/* Who's the Glitch? : task minigames (js/tasks.js). Every class starts with "mg-".
+ * Layout is sized from the host box (container queries), so it fits a 360x560 phone up to desktop. */
+
+/* ------------------------------------------------------------------ shell */
+
+.mg-root {
+  --mg-ink: #1d2333;
+  --mg-orange: #ff7a1a;
+  --mg-green: #2fbf5b;
+  --mg-red: #ff4d4d;
+  --mg-panel: #fffaf0;
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: min(56vh, 400px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow: hidden;
+  container-type: inline-size;
+  font-family: 'Fredoka', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  color: var(--mg-ink);
+  background: var(--mg-panel);
+  border-radius: 18px;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.mg-root) *,
+:where(.mg-root) *::before,
+:where(.mg-root) *::after {
+  box-sizing: border-box;
+}
+:where(.mg-root) svg {
+  display: block;
+  overflow: visible;
+}
+:where(.mg-root) button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mg-root :focus-visible {
+  outline: 4px solid #3d8bff;
+  outline-offset: 3px;
+}
+.mg-root.mg-finished button,
+.mg-root.mg-finished .mg-slider,
+.mg-root.mg-finished .mg-glass {
+  cursor: default;
+}
+
+.mg-instr {
+  flex: 0 0 auto;
+  text-align: center;
+  font-weight: 600;
+  font-size: clamp(15px, 4.4cqi, 21px);
+  line-height: 1.15;
+  padding: 0 4px;
+}
+
+.mg-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+  border-radius: 16px;
+}
+
+/* chip = small rounded label (status, counters) */
+.mg-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 12px;
+  min-height: 30px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--mg-ink);
+  box-shadow: 0 3px 0 var(--mg-ink);
+  font-weight: 600;
+  font-size: clamp(14px, 4.4cqmin, 18px);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.mg-chip-go {
+  background: #ffe9d6;
+  border-color: var(--mg-orange);
+  box-shadow: 0 3px 0 var(--mg-orange);
+}
+.mg-chip-ico {
+  width: 20px;
+  height: 20px;
+}
+
+/* big round press button (star core charge + cool) */
+.mg-bigbtn {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(46cqw, 60cqh, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 5px solid var(--mg-ink);
+  box-shadow: 0 7px 0 var(--mg-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.mg-bigbtn.mg-down {
+  transform: translateY(5px);
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-btnlabel {
+  font-weight: 700;
+  font-size: clamp(16px, 5.5cqmin, 26px);
+  letter-spacing: 0.05em;
+  color: #fff;
+  text-shadow: 0 2px 0 var(--mg-ink), 0 -1px 0 var(--mg-ink), 1px 0 0 var(--mg-ink), -1px 0 0 var(--mg-ink);
+}
+
+/* ------------------------------------------------------------------ done moment */
+
+.mg-done {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 16px;
+  background: rgba(255, 250, 240, 0.88);
+  animation: mg-fadein 0.16s ease both;
+}
+.mg-done-badge {
+  width: min(40cqmin, 150px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 6px 0 rgba(29, 35, 51, 0.25));
+  animation: mg-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.mg-done-badge svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-done-check {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: mg-draw 0.3s 0.14s ease-out forwards;
+}
+.mg-done-text {
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: #fff;
+  border: 4px solid var(--mg-ink);
+  box-shadow: 0 4px 0 var(--mg-ink);
+  font-weight: 700;
+  font-size: clamp(24px, 9cqmin, 40px);
+  line-height: 1.3;
+  color: var(--mg-ink);
+  animation: mg-pop 0.42s 0.08s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* ------------------------------------------------------------------ 1. wires */
+
+.mg-wires {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 6px 8px;
+  background: #eef4ff;
+  border: 3px solid var(--mg-ink);
+}
+.mg-wcol {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+}
+.mg-wmid {
+  flex: 1 1 auto;
+}
+.mg-plug {
+  position: relative;
+  display: block;
+  height: clamp(48px, 19cqh, 72px);
+  aspect-ratio: 6 / 5;
+  filter: drop-shadow(0 3px 0 rgba(29, 35, 51, 0.35));
+  transition: transform 0.12s ease;
+}
+.mg-plug .mg-plugart {
+  width: 100%;
+  height: 100%;
+}
+.mg-plug.mg-grab,
+.mg-plug.mg-sel,
+.mg-plug.mg-hover {
+  transform: scale(1.1);
+}
+.mg-plug.mg-sel::after,
+.mg-plug.mg-hover::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 4px dashed var(--mg-orange);
+  border-radius: 16px;
+  pointer-events: none;
+}
+.mg-plug-ok {
+  position: absolute;
+  top: -8px;
+  width: 26px;
+  height: 26px;
+  display: none;
+  pointer-events: none;
+}
+.mg-plug-L .mg-plug-ok {
+  left: -6px;
+}
+.mg-plug-R .mg-plug-ok {
+  right: -6px;
+}
+.mg-plug.mg-on {
+  cursor: default;
+}
+.mg-plug.mg-on .mg-plug-ok {
+  display: block;
+  animation: mg-pop 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.mg-wirelayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+.mg-wire-o,
+.mg-wire-c {
+  fill: none;
+  stroke-linecap: round;
+}
+.mg-wire-o {
+  stroke: var(--mg-ink);
+  stroke-width: 13;
+}
+.mg-wire-c {
+  stroke-width: 7;
+}
+.mg-wire-loose .mg-wire-o {
+  stroke-width: 12;
+}
+.mg-wire-tip {
+  stroke: var(--mg-ink);
+  stroke-width: 4;
+}
+
+/* ------------------------------------------------------------------ 2. rainbow */
+
+.mg-rainbow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 3cqh, 14px);
+}
+.mg-rbhead {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mg-rbhead .mg-status {
+  min-width: 7.5em;
+}
+.mg-dots {
+  display: flex;
+  gap: 6px;
+}
+.mg-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid var(--mg-ink);
+  background: #fff;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.mg-dot-on {
+  background: var(--mg-green);
+  transform: scale(1.15);
+}
+.mg-pads {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 460px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: clamp(8px, 3.2cqmin, 16px);
+  padding: 4px 4px 8px;
+}
+.mg-pad {
+  position: relative;
+  min-height: 48px;
+  min-width: 48px;
+  border-radius: 18px;
+  border: 4px solid var(--mg-ink);
+  background: var(--c);
+  box-shadow: 0 5px 0 var(--mg-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, opacity 0.12s ease, box-shadow 0.1s ease;
+}
+.mg-pad svg {
+  width: min(62%, 15cqh);
+  height: min(62%, 15cqh);
+  transition: transform 0.12s ease;
+}
+.mg-pad:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-rainbow[data-phase='watch'] .mg-pad {
+  cursor: default;
+}
+.mg-rainbow[data-phase='watch'] .mg-pad:not(.mg-lit) {
+  opacity: 0.5;
+}
+.mg-pad.mg-lit {
+  z-index: 2;
+  transform: translateY(-3px) scale(1.06);
+  filter: brightness(1.12) saturate(1.2);
+  box-shadow: 0 0 0 5px #fff, 0 0 0 9px var(--mg-ink), 0 0 26px 8px var(--c);
+}
+.mg-pad.mg-lit svg {
+  transform: scale(1.22);
+}
+
+/* ------------------------------------------------------------------ 3. snow: comet ice */
+
+/* bright, friendly outer space: purple-blue with little stars */
+.mg-space,
+.mg-glass {
+  background-color: #2b2f86;
+  background-image: radial-gradient(circle, #fff 0 1.4px, transparent 2px), radial-gradient(circle, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle, #ffe9a8 0 1.6px, transparent 2.2px), linear-gradient(160deg, #2b3a9a, #4b2f8f 60%, #33287a);
+  background-size: 61px 53px, 37px 41px, 97px 89px, 100% 100%;
+  background-position: 7px 11px, 23px 5px, 41px 33px, 0 0;
+}
+.mg-space {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 3px solid var(--mg-ink);
+}
+.mg-planet {
+  position: absolute;
+  right: -7%;
+  bottom: -12%;
+  width: min(34cqmin, 140px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid var(--mg-ink);
+  background: radial-gradient(circle at 35% 30%, #ffc6e6, #e64bc4 72%);
+  pointer-events: none;
+}
+.mg-planet::after {
+  content: '';
+  position: absolute;
+  left: -28%;
+  right: -28%;
+  top: 40%;
+  height: 20%;
+  border: 4px solid #ffd23f;
+  border-radius: 50%;
+  rotate: -16deg;
+}
+.mg-icecount {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  pointer-events: none;
+}
+.mg-ice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: clamp(54px, 17cqmin, 78px);
+  aspect-ratio: 1;
+  padding: 3px;
+  border-radius: 50%;
+  will-change: transform;
+}
+.mg-ice-art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 6px rgba(160, 235, 255, 0.85));
+}
+.mg-ice-tail {
+  position: absolute;
+  left: 50%;
+  bottom: 55%;
+  width: 46%;
+  height: 95%;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to top, rgba(200, 245, 255, 0.85), rgba(200, 245, 255, 0));
+  pointer-events: none;
+}
+.mg-ice.mg-caught {
+  pointer-events: none;
+}
+.mg-ice.mg-caught .mg-ice-art {
+  animation: mg-catch 0.4s ease-out forwards;
+}
+.mg-ice.mg-caught .mg-ice-tail {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+/* ------------------------------------------------------------------ 4. sun: star core */
+
+.mg-sun {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2.5cqh, 12px);
+}
+.mg-corerow {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 7cqw, 44px);
+  padding-bottom: 8px;
+}
+.mg-corebtn {
+  --p: 0;
+  background: radial-gradient(circle at 35% 30%, #ffb15c, var(--mg-orange) 70%);
+}
+.mg-coreart {
+  width: 66%;
+  height: 66%;
+  transform: scale(calc(0.92 + var(--p) * 0.18));
+  transition: transform 0.08s linear;
+}
+.mg-corehalo {
+  opacity: calc(0.15 + var(--p) * 0.85);
+}
+.mg-corebtn.mg-down .mg-orbits {
+  animation: mg-spin 1.2s linear infinite;
+  transform-origin: 50px 50px;
+}
+.mg-meterwrap {
+  position: relative;
+  height: min(100%, 300px);
+  margin-right: 58px;
+}
+.mg-meter {
+  position: relative;
+  height: 100%;
+  width: clamp(48px, 14cqw, 66px);
+  overflow: hidden;
+  border-radius: 20px;
+  border: 4px solid var(--mg-ink);
+  background: #fff;
+  box-shadow: 0 4px 0 var(--mg-ink);
+}
+.mg-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: linear-gradient(#ffd23f, var(--mg-orange));
+  border-top: 4px solid var(--mg-ink);
+}
+.mg-zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 55%;
+  height: 25%;
+  background: repeating-linear-gradient(45deg, rgba(47, 191, 91, 0.85) 0 7px, rgba(47, 191, 91, 0.35) 7px 14px);
+  border-top: 3px dashed var(--mg-ink);
+  border-bottom: 3px dashed var(--mg-ink);
+  pointer-events: none;
+}
+.mg-ztag {
+  position: absolute;
+  left: 100%;
+  bottom: 67.5%;
+  translate: 8px 50%;
+  height: 40px;
+  min-width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px 0 2px;
+  border-radius: 10px;
+  background: #fff;
+  border: 3px solid var(--mg-ink);
+  font-weight: 700;
+  font-size: 13px;
+  pointer-events: none;
+}
+.mg-ztag::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: 0 -50%;
+  border: 9px solid transparent;
+  border-right: 10px solid var(--mg-ink);
+  border-left: 0;
+}
+.mg-ztag-star {
+  width: 26px;
+  height: 26px;
+}
+.mg-ztag-star svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-ztag-now {
+  display: none;
+}
+.mg-meterwrap.mg-inzone .mg-ztag {
+  background: var(--mg-green);
+  color: #fff;
+  text-shadow: 0 1px 0 var(--mg-ink);
+}
+.mg-meterwrap.mg-inzone .mg-ztag-star {
+  display: none;
+}
+.mg-meterwrap.mg-inzone .mg-ztag-now {
+  display: inline;
+}
+.mg-meterwrap.mg-inzone .mg-meter {
+  box-shadow: 0 4px 0 var(--mg-ink), 0 0 0 5px rgba(47, 191, 91, 0.45);
+}
+.mg-meterwrap.mg-win .mg-fill {
+  background: linear-gradient(#fff3b0, #ffd23f);
+}
+
+/* ------------------------------------------------------------------ 5. water */
+
+.mg-water {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: clamp(8px, 2.6cqmin, 14px);
+  padding: 2px 2px 8px;
+}
+.mg-pot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 8px 8px;
+  border-radius: 18px;
+  background: linear-gradient(#efe9ff 0 72%, #bfeccb 72%);
+  border: 3px solid var(--mg-ink);
+  box-shadow: 0 5px 0 var(--mg-ink);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.mg-pot .mg-potart {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+.mg-pot.mg-watering {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--mg-ink);
+  background: linear-gradient(#ded3ff 0 72%, #aee6bd 72%);
+}
+.mg-pot.mg-bloom {
+  background: linear-gradient(#fff6d8 0 72%, #bfeccb 72%);
+  cursor: default;
+}
+.mg-bar {
+  flex: 0 0 auto;
+  width: min(100%, 150px);
+  height: 16px;
+  border-radius: 999px;
+  border: 3px solid var(--mg-ink);
+  background: #fff;
+  overflow: hidden;
+}
+.mg-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, #3d8bff 0 8px, #6aa8ff 8px 12px);
+}
+.mg-pot.mg-bloom .mg-bar i {
+  background: var(--mg-green);
+}
+.mg-can {
+  transform-origin: 21px 32px;
+  transition: transform 0.15s ease;
+}
+.mg-pot.mg-watering .mg-can {
+  transform: rotate(22deg);
+}
+.mg-pot.mg-bloom .mg-can,
+.mg-pot.mg-bloom .mg-ghost {
+  opacity: 0;
+}
+.mg-drops {
+  opacity: 0;
+}
+.mg-pot.mg-watering .mg-drops {
+  opacity: 1;
+}
+.mg-pot.mg-watering .mg-drop {
+  animation: mg-dropfall 0.5s linear infinite;
+}
+.mg-drop-1 {
+  animation-delay: 0.17s !important;
+}
+.mg-drop-2 {
+  animation-delay: 0.33s !important;
+}
+.mg-flower {
+  transform-origin: 66px 92px;
+  transform: scale(0);
+  transition: transform 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.mg-pot.mg-bloom .mg-flower {
+  transform: scale(1);
+}
+.mg-sprout {
+  transition: opacity 0.2s ease;
+}
+.mg-pot.mg-bloom .mg-sprout {
+  opacity: 0;
+}
+
+/* ------------------------------------------------------------------ 6. fans */
+
+.mg-fans {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: clamp(6px, 2.5cqmin, 14px);
+  padding: 14px 4px 8px;
+}
+.mg-fancell {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mg-fan {
+  position: relative;
+  width: min(40cqw, 36cqh, 170px);
+  min-width: 56px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f1f5fb;
+  border: 4px solid var(--mg-ink);
+  box-shadow: 0 5px 0 var(--mg-ink), inset 0 0 0 6px #dfe8f5;
+  transition: background 0.2s ease;
+}
+.mg-fan:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 var(--mg-ink), inset 0 0 0 6px #dfe8f5;
+}
+.mg-fan-notch {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  translate: -50% 0;
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 12px solid var(--mg-ink);
+  pointer-events: none;
+}
+.mg-fan-blades,
+.mg-fan-arrow {
+  position: absolute;
+  pointer-events: none;
+}
+.mg-fan-blades {
+  inset: 9%;
+}
+.mg-fan-arrow {
+  inset: 22%;
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.mg-fan-blades svg,
+.mg-fan-arrow svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-arrowpath {
+  fill: var(--mg-orange);
+}
+.mg-fan.mg-ok {
+  background: #dcf7e4;
+}
+.mg-fan.mg-ok .mg-arrowpath {
+  fill: var(--mg-green);
+}
+.mg-fan.mg-ok .mg-fan-blades {
+  animation: mg-spin 0.7s linear infinite;
+}
+.mg-fan-ok {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 30%;
+  max-width: 40px;
+  aspect-ratio: 1;
+  display: none;
+  pointer-events: none;
+}
+.mg-fan-ok svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-fan.mg-ok .mg-fan-ok {
+  display: block;
+  animation: mg-pop 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+/* ------------------------------------------------------------------ 7. radio */
+
+.mg-radio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2.6cqh, 14px);
+}
+.mg-screen {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-height: 250px;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 4px solid var(--mg-ink);
+  background: #24304a;
+  box-shadow: inset 0 0 0 4px #3a4a6b, 0 4px 0 var(--mg-ink);
+}
+.mg-waves {
+  position: absolute;
+  left: 4%;
+  top: 14%;
+  width: 92%;
+  height: 76%;
+}
+.mg-waves path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mg-wave-mid {
+  stroke: #3a4a6b;
+  stroke-width: 2;
+}
+.mg-wave-target {
+  stroke: #ffe27a;
+  stroke-width: 6;
+  stroke-dasharray: 1 11;
+}
+.mg-wave-you {
+  stroke: var(--mg-orange);
+  stroke-width: 4.5;
+}
+.mg-radio.mg-match .mg-wave-you {
+  stroke: #3fe07a;
+}
+.mg-sig {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+.mg-sigbar {
+  width: 6px;
+  border-radius: 2px;
+  background: #4b5a7a;
+}
+.mg-sigbar.mg-sig-on {
+  background: #ffe27a;
+}
+.mg-radio.mg-match .mg-sigbar.mg-sig-on {
+  background: #3fe07a;
+}
+.mg-lock {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  color: #3fe07a;
+  font-weight: 700;
+  font-size: 15px;
+}
+.mg-lock-ico {
+  width: 22px;
+  height: 22px;
+}
+.mg-radio.mg-match .mg-lock {
+  display: flex;
+}
+.mg-slider {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 480px;
+  height: 66px;
+  border-radius: 999px;
+  border: 4px solid var(--mg-ink);
+  background: #fff;
+  box-shadow: 0 4px 0 var(--mg-ink);
+  cursor: pointer;
+  touch-action: none;
+  margin-bottom: 4px;
+}
+.mg-rail {
+  position: absolute;
+  left: 31px;
+  right: 31px;
+  top: 50%;
+  height: 12px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  border: 3px solid var(--mg-ink);
+  background: repeating-linear-gradient(90deg, #c9d3e6 0 6px, #eef2f8 6px 12px);
+}
+.mg-knob {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 52px;
+  height: 52px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 4px solid var(--mg-ink);
+  background: radial-gradient(circle at 35% 30%, #ffb15c, var(--mg-orange) 70%);
+  box-shadow: 0 3px 0 var(--mg-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.mg-knob span {
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--mg-ink);
+  opacity: 0.6;
+}
+.mg-slider.mg-dragging .mg-knob {
+  scale: 1.08;
+}
+.mg-radio.mg-match .mg-knob {
+  background: radial-gradient(circle at 35% 30%, #7fe5a0, var(--mg-green) 70%);
+}
+
+/* ------------------------------------------------------------------ 8. boxes */
+
+.mg-boxes {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 3cqh, 16px);
+  overflow: hidden;
+  padding: 0 2px 8px;
+}
+.mg-belt-area {
+  position: relative;
+  flex: 1 1 50%;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.mg-boxcount {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  z-index: 1;
+}
+.mg-belt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  border-radius: 999px;
+  border: 3px solid var(--mg-ink);
+  background: repeating-linear-gradient(90deg, #5b6478 0 14px, #7d879d 14px 28px);
+  background-size: 28px 100%;
+  animation: mg-belt 0.8s linear infinite;
+}
+.mg-boxslot {
+  position: relative;
+  z-index: 2;
+  height: calc(100% - 19px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-bottom: 19px;
+}
+.mg-box {
+  height: min(100%, 26cqh, 108px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 4px 0 rgba(29, 35, 51, 0.3));
+  animation: mg-slidein 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.mg-box svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-box.mg-arrived {
+  animation: none;
+}
+.mg-box.mg-fly {
+  transition: transform 0.34s ease-in, opacity 0.34s ease-in;
+}
+.mg-bins {
+  flex: 1 1 45%;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: clamp(8px, 3cqw, 18px);
+}
+.mg-bin {
+  flex: 1 1 0;
+  min-width: 48px;
+  max-width: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 18px;
+  background: #fff;
+  border: 3px solid var(--mg-ink);
+  box-shadow: 0 5px 0 var(--mg-ink);
+}
+.mg-bin:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-binart {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+.mg-binart svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-binart.mg-gulp {
+  animation: mg-gulp 0.32s ease;
+}
+
+/* ------------------------------------------------------------------ 9. window */
+
+.mg-window {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2cqh, 10px);
+  padding-bottom: 6px;
+}
+.mg-wincount {
+  flex: 0 0 auto;
+}
+.mg-winframe {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 500px;
+  padding: 9px;
+  border-radius: 22px;
+  border: 4px solid var(--mg-ink);
+  background: #c3cfe2;
+  box-shadow: 0 5px 0 var(--mg-ink);
+}
+.mg-glass {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 3px solid var(--mg-ink);
+  cursor: grab;
+  touch-action: none;
+}
+.mg-glass.mg-rubbing {
+  cursor: grabbing;
+}
+.mg-shine {
+  position: absolute;
+  width: 14%;
+  height: 150%;
+  top: -25%;
+  background: rgba(255, 255, 255, 0.16);
+  rotate: 30deg;
+  pointer-events: none;
+}
+.mg-shine-a {
+  left: 12%;
+}
+.mg-shine-b {
+  left: 30%;
+  width: 6%;
+}
+.mg-winplanet {
+  position: absolute;
+  left: 58%;
+  top: 8%;
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid var(--mg-ink);
+  background: radial-gradient(circle at 35% 30%, #ffe08a, #ff9f1c 70%);
+  pointer-events: none;
+}
+.mg-winplanet::after {
+  content: '';
+  position: absolute;
+  left: -24%;
+  right: -24%;
+  top: 42%;
+  height: 18%;
+  border: 4px solid #7cc4ff;
+  border-radius: 50%;
+  rotate: -14deg;
+}
+.mg-wbar {
+  position: absolute;
+  background: #c3cfe2;
+  border: 3px solid var(--mg-ink);
+  pointer-events: none;
+}
+.mg-wbar-v {
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 12px;
+  translate: -50% 0;
+}
+.mg-wbar-h {
+  top: 50%;
+  left: -4px;
+  right: -4px;
+  height: 12px;
+  translate: 0 -50%;
+}
+.mg-smudge {
+  position: absolute;
+  z-index: 2;
+  width: clamp(52px, 20cqmin, 82px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  transition: opacity 0.12s linear;
+}
+.mg-smudge svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-smudge.mg-clean svg {
+  animation: mg-catch 0.4s ease-out forwards;
+}
+.mg-sparkle {
+  position: absolute;
+  inset: 30%;
+  display: none;
+  background: conic-gradient(from 0deg, transparent 0 10%, #fff 10% 15%, transparent 15% 35%, #fff 35% 40%, transparent 40% 60%, #fff 60% 65%, transparent 65% 85%, #fff 85% 90%, transparent 90%);
+  border-radius: 50%;
+}
+.mg-smudge.mg-clean .mg-sparkle {
+  display: block;
+  animation: mg-catch 0.5s ease-out forwards;
+}
+
+/* ------------------------------------------------------------------ 10. stars */
+
+.mg-stars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2.2cqh, 12px);
+  padding-bottom: 6px;
+}
+.mg-stars .mg-status {
+  flex: 0 0 auto;
+}
+.mg-starfield {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 4px solid var(--mg-ink);
+  background: radial-gradient(circle at 75% 15%, #3b4a7a, #1d2333 72%);
+}
+.mg-star {
+  position: absolute;
+  width: calc(clamp(28px, 11cqmin, 50px) * var(--k, 1));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--rot, 0deg);
+  animation: mg-twinkle 1.7s ease-in-out infinite alternate;
+  animation-delay: var(--d, 0s);
+  cursor: pointer;
+}
+.mg-star svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-star.mg-marked::after {
+  content: '';
+  position: absolute;
+  inset: -14%;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--mg-ink);
+}
+.mg-choices {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(8px, 3cqw, 18px);
+}
+.mg-choice {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 130px;
+  height: clamp(56px, 18cqh, 80px);
+  border-radius: 18px;
+  background: #fff;
+  border: 4px solid var(--mg-ink);
+  box-shadow: 0 5px 0 var(--mg-ink);
+  font-weight: 700;
+  font-size: clamp(26px, 9cqmin, 40px);
+  line-height: 1;
+}
+.mg-choice:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-choice.mg-right {
+  background: var(--mg-green);
+  color: #fff;
+  text-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-choice.mg-right::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--mg-ink);
+  background: #fff;
+  /* check mark drawn with two borders */
+  background-image: linear-gradient(45deg, transparent 52%, var(--mg-green) 52% 66%, transparent 66%), linear-gradient(-45deg, transparent 56%, var(--mg-green) 56% 70%, transparent 70%);
+  background-size: 50% 50%, 60% 75%;
+  background-position: 18% 70%, 82% 40%;
+  background-repeat: no-repeat;
+}
+.mg-choice.mg-nope {
+  opacity: 0.45;
+  cursor: default;
+}
+.mg-choice.mg-nope span {
+  text-decoration: line-through;
+  text-decoration-thickness: 4px;
+}
+
+/* ------------------------------------------------------------------ 11. lights */
+
+.mg-lights {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2.5cqh, 14px);
+  padding-bottom: 8px;
+}
+.mg-bulb-area {
+  position: relative;
+  flex: 1 1 44%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3cqw, 20px);
+}
+.mg-bulb {
+  height: 100%;
+  max-height: 160px;
+  aspect-ratio: 136 / 152;
+}
+.mg-bulbart {
+  width: 100%;
+  height: 100%;
+}
+.mg-bulbrays {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.mg-bulbglow {
+  fill: #ffe066;
+  opacity: 0;
+  filter: blur(6px);
+  transition: opacity 0.2s ease;
+}
+.mg-bulb-area.mg-lit .mg-bulbrays {
+  opacity: 1;
+}
+.mg-bulbchip {
+  flex: 0 0 auto;
+}
+.mg-bulb-area.mg-lit .mg-bulbchip {
+  background: #fff3b0;
+}
+.mg-switches {
+  flex: 1 1 50%;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 2.4cqw, 14px);
+}
+.mg-switch {
+  flex: 1 1 0;
+  min-width: 48px;
+  max-width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 4px 6px;
+  border-radius: 16px;
+  background: #fff;
+  border: 4px solid var(--mg-ink);
+  box-shadow: 0 5px 0 var(--mg-ink);
+}
+.mg-switch:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 var(--mg-ink);
+}
+.mg-led {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid var(--mg-ink);
+  background: #fff;
+}
+.mg-switch[data-on='1'] .mg-led {
+  background: #ffd23f;
+  box-shadow: 0 0 8px 2px rgba(255, 210, 63, 0.9);
+}
+.mg-sw-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 34px;
+  width: min(100%, 32px);
+  border-radius: 12px;
+  border: 3px solid var(--mg-ink);
+  background: #c9d3e6;
+  transition: background 0.15s ease;
+}
+.mg-switch[data-on='1'] .mg-sw-track {
+  background: var(--mg-green);
+}
+.mg-lever {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: calc(50% - 3px);
+  border-radius: 8px;
+  border: 3px solid var(--mg-ink);
+  background: #fff;
+  transition: bottom 0.15s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.mg-switch[data-on='1'] .mg-lever {
+  bottom: calc(50% + 1px);
+}
+.mg-sw-label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: clamp(13px, 4cqmin, 17px);
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------------ 12. cool */
+
+.mg-cool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 2.5cqh, 12px);
+}
+.mg-coolrow {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 8cqw, 48px);
+  padding-bottom: 8px;
+}
+.mg-thermo {
+  height: min(100%, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.mg-th-ico {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+}
+.mg-th-ico svg {
+  width: 100%;
+  height: 100%;
+}
+.mg-th-tube {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: clamp(30px, 10cqw, 40px);
+  overflow: hidden;
+  border-radius: 999px;
+  border: 4px solid var(--mg-ink);
+  background: #fff;
+  box-shadow: 0 4px 0 var(--mg-ink);
+}
+.mg-th-tube::after {
+  content: '';
+  position: absolute;
+  inset: 8% 0 8% 55%;
+  background: repeating-linear-gradient(transparent 0 14px, var(--mg-ink) 14px 17px);
+  opacity: 0.45;
+}
+.mg-th-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-top: 4px solid var(--mg-ink);
+}
+.mg-coolside {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 2cqh, 12px);
+}
+.mg-podbox {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: min(24cqh, 82px);
+  aspect-ratio: 140 / 96;
+}
+.mg-pod {
+  width: 100%;
+  height: 100%;
+}
+.mg-steam {
+  animation: mg-steam 1.1s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mg-steam-b {
+  animation-delay: 0.35s;
+}
+.mg-steam-c {
+  animation-delay: 0.7s;
+}
+.mg-coolbtn {
+  width: min(42cqw, 46cqh, 190px);
+  background: radial-gradient(circle at 35% 30%, #8fd0ff, #3d8bff 70%);
+}
+.mg-coolart {
+  width: 56%;
+  height: 56%;
+}
+.mg-coolbtn.mg-down .mg-coolart {
+  animation: mg-pulse 0.6s ease-in-out infinite alternate;
+}
+.mg-cool.mg-cold .mg-th-tube {
+  box-shadow: 0 4px 0 var(--mg-ink), 0 0 0 5px rgba(61, 139, 255, 0.4);
+}
+
+/* ------------------------------------------------------------------ fallback */
+
+.mg-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mg-fallbtn {
+  background: radial-gradient(circle at 35% 30%, #ffb15c, var(--mg-orange) 70%);
+}
+
+/* ------------------------------------------------------------------ keyframes */
+
+@keyframes mg-fadein {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mg-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+@keyframes mg-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mg-pulse {
+  to {
+    transform: scale(1.12);
+  }
+}
+@keyframes mg-catch {
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@keyframes mg-dropfall {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(34px);
+    opacity: 0;
+  }
+}
+@keyframes mg-slidein {
+  from {
+    transform: translateX(-75cqw) rotate(-8deg);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mg-gulp {
+  40% {
+    transform: scale(1.12, 0.9);
+  }
+  70% {
+    transform: scale(0.96, 1.05);
+  }
+}
+@keyframes mg-belt {
+  to {
+    background-position: 28px 0;
+  }
+}
+@keyframes mg-twinkle {
+  to {
+    scale: 0.84;
+  }
+}
+@keyframes mg-steam {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.15);
+  }
+}
+@keyframes mg-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: -9px 0;
+  }
+  40% {
+    translate: 9px 0;
+  }
+  60% {
+    translate: -6px 0;
+  }
+  80% {
+    translate: 5px 0;
+  }
+}
+
+/* wrong step: shake + red flash. Kept last so it wins over other animations of the same weight. */
+.mg-root .mg-shake {
+  animation: mg-shake 0.42s ease;
+  outline: 4px solid var(--mg-red);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-root *,
+  .mg-root *::before,
+  .mg-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.05s !important;
+  }
+}
